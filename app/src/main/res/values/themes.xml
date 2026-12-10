@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Системски splash (androidx.core:core-splashscreen): знакот на Близу врз finki_cream.
+  Логото на ФИНКИ е во Compose-екранот FinkiSplashScreen што следи веднаш потоа.
+  Во AndroidManifest.xml: <application android:icon="@mipmap/ic_launcher"
+      android:roundIcon="@mipmap/ic_launcher_round" android:theme="@style/Theme.Blizu.Starting" …>
+-->
+<resources>
+    <style name="Theme.Blizu" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/finki_cream</item>
+    </style>
+
+    <style name="Theme.Blizu.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/finki_cream</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Blizu</item>
+    </style>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Blizu" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/finki_night</item>
+    </style>
+
+    <style name="Theme.Blizu.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/finki_night</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Blizu</item>
+    </style>
+</resources>

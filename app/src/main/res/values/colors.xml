@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Близу — бои за XML (системски splash, икона). Во Compose користете FinkiTheme. -->
+<resources>
+    <color name="finki_cream">#FFFEF7</color>
+    <color name="finki_purple">#381969</color>
+    <color name="finki_ink">#1F1F1F</color>
+    <color name="finki_indigo">#303184</color>
+    <color name="finki_blue">#2993D1</color>
+    <color name="finki_steel">#4380B6</color>
+    <color name="finki_navy">#334E8A</color>
+    <color name="finki_night">#16122B</color>
+</resources>
