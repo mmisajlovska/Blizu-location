@@ -7,26 +7,21 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import com.example.mpip_locationteam.domain.geo.LatLngPoint
+import com.example.mpip_locationteam.ui.map.SafeZoneMap
 import mk.ukim.finki.blizu.core.designsystem.FinkiTheme
-import org.maplibre.compose.camera.CameraUpdate
-import org.maplibre.compose.layers.LocationIndicatorLayer
 import org.maplibre.compose.location.LocationPermission
-import org.maplibre.compose.location.LocationTrackingEffect
 import org.maplibre.compose.location.rememberDefaultHeadingProvider
 import org.maplibre.compose.location.rememberDefaultLocationProvider
 import org.maplibre.compose.location.rememberLocationState
-import org.maplibre.compose.location.rememberSystemSettingsLauncher
-import org.maplibre.compose.map.LocalMapState
-import org.maplibre.compose.map.MaplibreMap
-import org.maplibre.compose.map.rememberMapState
-import org.maplibre.compose.style.BaseStyle
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,7 +30,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             FinkiTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    CurrentLocationMapScreen(
+                    SafeZoneTestScreen(
                         modifier = Modifier.padding(innerPadding)
                     )
                 }
@@ -45,59 +40,36 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun CurrentLocationMapScreen(modifier: Modifier = Modifier) {
+private fun SafeZoneTestScreen(modifier: Modifier = Modifier) {
     val locationProvider = rememberDefaultLocationProvider()
     val headingProvider = rememberDefaultHeadingProvider()
     val locationState = rememberLocationState(
         provider = locationProvider,
         headingProvider = headingProvider,
     )
-    val settingsLauncher = rememberSystemSettingsLauncher()
 
-    val mapState = rememberMapState(
-        baseStyle = BaseStyle.Uri("https://tiles.openfreemap.org/styles/liberty"),
-    ) {
-        val currentMapState = checkNotNull(LocalMapState.current)
-        LocationIndicatorLayer(
-            id = "user-location",
-            locationState = locationState,
-        )
-        LocationTrackingEffect(locationState = locationState) {
-            currentMapState.animateCamera(
-                CameraUpdate(
-                    center = currentLocation.position,
-                    zoom = 15.0,
-                )
-            )
+    val permission = locationState.permission
+    LaunchedEffect(permission) {
+        if (permission is LocationPermission.NotGranted && permission.canRequest != false) {
+            locationState.requestPermission()
         }
     }
 
+    val homeLocation by remember {
+        mutableStateOf<LatLngPoint?>(
+            LatLngPoint(latitude = 41.98760993927532, longitude = 21.451111366203637)
+        )
+    }
+    val safeZoneRadiusMeters by remember {
+        mutableDoubleStateOf(250.0)
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
-        MaplibreMap(
-            state = mapState,
+        SafeZoneMap(
+            homeLocation = homeLocation,
+            safeZoneRadiusMeters = safeZoneRadiusMeters,
+            locationState = locationState,
             modifier = Modifier.fillMaxSize(),
         )
-
-        val permission = locationState.permission
-        if (permission is LocationPermission.NotGranted) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(24.dp)
-            ) {
-                when {
-                    permission.canRequest != false -> {
-                        Button(onClick = locationState::requestPermission) {
-                            Text("Show my location")
-                        }
-                    }
-                    settingsLauncher.canOpenApplicationSettings -> {
-                        Button(onClick = { settingsLauncher.openApplicationSettings() }) {
-                            Text("Open location settings")
-                        }
-                    }
-                }
-            }
-        }
     }
 }
