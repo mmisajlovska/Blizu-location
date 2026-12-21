@@ -1,14 +1,18 @@
 package com.example.mpip_locationteam.ui.profile
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mpip_locationteam.data.AppDependencies
+import com.example.mpip_locationteam.data.SafeZoneRepository
 import com.example.mpip_locationteam.data.auth.AuthRepository
 import com.example.mpip_locationteam.data.link.CareLinkRepository
 import com.example.mpip_locationteam.data.user.UserRepository
 import com.example.mpip_locationteam.domain.model.CareLink
 import com.example.mpip_locationteam.domain.model.PairInvite
 import com.example.mpip_locationteam.domain.model.UserProfile
+import com.example.mpip_locationteam.domain.model.UserRole
+import com.example.mpip_locationteam.service.SafeZoneMonitorService
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +26,10 @@ data class ProfileUiState(
     val activeLinks: List<CareLink> = emptyList(),
     val activeInvite: PairInvite? = null,
     val inviteCodeInput: String = "",
+    val isEmailPasswordUser: Boolean = false,
+    val editDisplayName: String = "",
+    val editPhoneNumber: String = "",
+    val editPreferredName: String = "",
     val isLoading: Boolean = true,
     val isActionLoading: Boolean = false,
 )
@@ -54,7 +62,16 @@ class ProfileViewModel(
         }
         viewModelScope.launch {
             val profile = userRepository.getUser(uid).getOrNull()
-            _uiState.update { it.copy(profile = profile, isLoading = false) }
+            _uiState.update {
+                it.copy(
+                    profile = profile,
+                    isEmailPasswordUser = authRepository.isEmailPasswordAccount(),
+                    editDisplayName = profile?.displayName.orEmpty(),
+                    editPhoneNumber = profile?.phoneNumber.orEmpty(),
+                    editPreferredName = profile?.preferredName.orEmpty(),
+                    isLoading = false,
+                )
+            }
             val role = profile?.role ?: return@launch
             careLinkRepository.observeActiveLinks(uid, role).collect { links ->
                 _uiState.update { it.copy(activeLinks = links) }
@@ -129,10 +146,136 @@ class ProfileViewModel(
         }
     }
 
-    fun signOut() {
+    fun onEditDisplayNameChange(value: String) {
+        _uiState.update { it.copy(editDisplayName = value) }
+    }
+
+    fun onEditPhoneNumberChange(value: String) {
+        _uiState.update { it.copy(editPhoneNumber = value) }
+    }
+
+    fun onEditPreferredNameChange(value: String) {
+        _uiState.update { it.copy(editPreferredName = value) }
+    }
+
+    fun saveProfile() {
+        val state = _uiState.value
+        val profile = state.profile ?: return
+        if (state.isActionLoading) return
+
+        val name = state.editDisplayName.trim()
+        val phone = state.editPhoneNumber.trim()
+        val preferred = state.editPreferredName.trim()
+
+        if (name.isBlank()) {
+            viewModelScope.launch { _events.send(ProfileEvent.ShowMessage("Full name cannot be empty.")) }
+            return
+        }
+        if (phone.isNotBlank() && phone.length < 6) {
+            viewModelScope.launch { _events.send(ProfileEvent.ShowMessage("Enter a valid phone number.")) }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionLoading = true) }
+            userRepository.updateProfile(
+                uid = profile.uid,
+                role = profile.role,
+                displayName = name,
+                phoneNumber = phone,
+                preferredName = preferred.takeIf { it.isNotBlank() },
+            ).fold(
+                onSuccess = {
+                    val updated = profile.copy(
+                        displayName = name,
+                        phoneNumber = phone,
+                        preferredName = if (profile.role == UserRole.ELDERLY) {
+                            preferred.takeIf { it.isNotBlank() }
+                        } else {
+                            profile.preferredName
+                        },
+                    )
+                    _uiState.update { it.copy(isActionLoading = false, profile = updated) }
+                    _events.send(ProfileEvent.ShowMessage("Profile updated."))
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(isActionLoading = false) }
+                    _events.send(ProfileEvent.ShowMessage(err.localizedMessage ?: "Failed to update profile."))
+                },
+            )
+        }
+    }
+
+    fun changePassword(currentPassword: String, newPassword: String, confirmPassword: String) {
+        if (_uiState.value.isActionLoading) return
+        if (currentPassword.isBlank()) {
+            viewModelScope.launch { _events.send(ProfileEvent.ShowMessage("Enter your current password.")) }
+            return
+        }
+        if (newPassword.length < 6) {
+            viewModelScope.launch { _events.send(ProfileEvent.ShowMessage("New password must be at least 6 characters.")) }
+            return
+        }
+        if (newPassword != confirmPassword) {
+            viewModelScope.launch { _events.send(ProfileEvent.ShowMessage("New passwords do not match.")) }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionLoading = true) }
+            authRepository.changePassword(currentPassword, newPassword).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(isActionLoading = false) }
+                    _events.send(ProfileEvent.ShowMessage("Password updated."))
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(isActionLoading = false) }
+                    _events.send(ProfileEvent.ShowMessage(err.localizedMessage ?: "Failed to change password."))
+                },
+            )
+        }
+    }
+
+    fun signOut(context: Context) {
+        SafeZoneMonitorService.stop(context)
         authRepository.signOut()
         viewModelScope.launch {
             _events.send(ProfileEvent.SignedOut)
+        }
+    }
+
+    fun deleteAccount(context: Context) {
+        val profile = _uiState.value.profile ?: return
+        if (_uiState.value.isActionLoading) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionLoading = true) }
+            SafeZoneMonitorService.stop(context)
+            SafeZoneRepository.initCache(context)
+            if (profile.role == UserRole.ELDERLY) {
+                SafeZoneRepository.updateSafeZone(null, profile.uid)
+            }
+
+            userRepository.deleteUserData(profile.uid, profile.role).onFailure { err ->
+                _uiState.update { it.copy(isActionLoading = false) }
+                _events.send(ProfileEvent.ShowMessage(err.localizedMessage ?: "Failed to delete user data."))
+                return@launch
+            }
+
+            authRepository.deleteAccount().fold(
+                onSuccess = {
+                    _uiState.update { it.copy(isActionLoading = false) }
+                    _events.send(ProfileEvent.SignedOut)
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(isActionLoading = false) }
+                    _events.send(
+                        ProfileEvent.ShowMessage(
+                            err.localizedMessage ?: "Failed to delete account. Please sign in again and retry."
+                        )
+                    )
+                },
+            )
         }
     }
 }

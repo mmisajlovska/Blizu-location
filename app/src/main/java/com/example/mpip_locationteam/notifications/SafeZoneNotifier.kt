@@ -56,4 +56,25 @@ class SafeZoneNotifier(
 
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
     }
+
+    fun showCaretakerAlert(elderlyUid: String, title: String, message: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+
+        val id = 3000 + (elderlyUid.hashCode() and 0x7FFF)
+        NotificationManagerCompat.from(context).notify(id, notification)
+    }
 }

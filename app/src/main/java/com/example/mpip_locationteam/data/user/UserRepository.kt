@@ -23,6 +23,14 @@ interface UserRepository {
         relationshipLabel: String?,
         preferredName: String?,
     ): Result<Unit>
+    suspend fun updateProfile(
+        uid: String,
+        role: UserRole?,
+        displayName: String,
+        phoneNumber: String,
+        preferredName: String?,
+    ): Result<Unit>
+    suspend fun deleteUserData(uid: String, role: UserRole?): Result<Unit>
 }
 
 class FirebaseUserRepository(
@@ -112,5 +120,52 @@ class FirebaseUserRepository(
             "onboardingCompleted" to true,
         )
         usersCollection.document(uid).set(updates, SetOptions.merge()).await()
+    }
+
+    override suspend fun updateProfile(
+        uid: String,
+        role: UserRole?,
+        displayName: String,
+        phoneNumber: String,
+        preferredName: String?,
+    ): Result<Unit> = runCatching {
+        val updates = hashMapOf<String, Any?>(
+            "displayName" to displayName.trim(),
+            "phoneNumber" to phoneNumber.trim(),
+        )
+        if (role == UserRole.ELDERLY) {
+            updates["preferredName"] = preferredName?.trim()?.takeIf { it.isNotBlank() }
+        }
+        usersCollection.document(uid).set(updates, SetOptions.merge()).await()
+    }
+
+    override suspend fun deleteUserData(uid: String, role: UserRole?): Result<Unit> = runCatching {
+        val batch = firestore.batch()
+
+        val elderlyLinks = firestore.collection("care_links")
+            .whereEqualTo("elderlyUid", uid)
+            .get()
+            .await()
+        elderlyLinks.documents.forEach { batch.delete(it.reference) }
+
+        val caretakerLinks = firestore.collection("care_links")
+            .whereEqualTo("caretakerUid", uid)
+            .get()
+            .await()
+        caretakerLinks.documents.forEach { batch.delete(it.reference) }
+
+        val invites = firestore.collection("pair_invites")
+            .whereEqualTo("elderlyUid", uid)
+            .get()
+            .await()
+        invites.documents.forEach { batch.delete(it.reference) }
+
+        if (role == UserRole.ELDERLY) {
+            batch.delete(firestore.collection("safe_zones").document(uid))
+            batch.delete(firestore.collection("elderly_locations").document(uid))
+        }
+
+        batch.delete(usersCollection.document(uid))
+        batch.commit().await()
     }
 }

@@ -1,5 +1,6 @@
 package com.example.mpip_locationteam.data.auth
 
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.tasks.await
@@ -16,6 +17,9 @@ interface AuthRepository {
     suspend fun signInWithEmail(email: String, password: String): Result<AuthUser>
     suspend fun signUpWithEmail(email: String, password: String): Result<AuthUser>
     suspend fun signInWithGoogleIdToken(idToken: String): Result<AuthUser>
+    fun isEmailPasswordAccount(): Boolean
+    suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit>
+    suspend fun deleteAccount(): Result<Unit>
     fun signOut()
 }
 
@@ -68,6 +72,25 @@ class FirebaseAuthRepository(
                 photoUrl = user.photoUrl?.toString(),
             )
         }
+
+    override fun isEmailPasswordAccount(): Boolean {
+        val user = auth.currentUser ?: return false
+        return user.providerData.any { it.providerId == EmailAuthProvider.PROVIDER_ID }
+    }
+
+    override suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit> =
+        runCatching {
+            val user = auth.currentUser ?: error("Not signed in.")
+            val email = user.email ?: error("No email associated with this account.")
+            val credential = EmailAuthProvider.getCredential(email, currentPassword)
+            user.reauthenticate(credential).await()
+            user.updatePassword(newPassword).await()
+        }
+
+    override suspend fun deleteAccount(): Result<Unit> = runCatching {
+        val user = auth.currentUser ?: error("Not signed in.")
+        user.delete().await()
+    }
 
     override fun signOut() {
         auth.signOut()

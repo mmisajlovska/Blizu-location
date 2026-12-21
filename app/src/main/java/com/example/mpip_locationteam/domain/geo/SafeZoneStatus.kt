@@ -9,7 +9,8 @@ fun evaluateOutsideSafeZone(
     radiusMeters: Double,
     fallbackOutside: Boolean,
 ): Boolean {
-    return if (currentLocation != null && homeLocation != null) {
+    if (homeLocation == null) return false
+    return if (currentLocation != null) {
         distanceMetersBetween(currentLocation, homeLocation) > radiusMeters
     } else {
         fallbackOutside

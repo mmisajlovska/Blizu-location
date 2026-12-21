@@ -113,7 +113,7 @@ class FirebaseCareLinkRepository(
         }
 
         val validInvite = invite!!
-        val linkRef = linksCollection.document()
+        val linkRef = linksCollection.document("${validInvite.elderlyUid}_$caretakerUid")
         val now = Timestamp.now()
 
         firestore.runTransaction { tx ->

@@ -19,6 +19,8 @@ service cloud.firestore {
         && resource.data.used == false
         && resource.data.expiresAt > request.time
         && request.resource.data.used == true;
+      allow delete: if isSignedIn()
+        && resource.data.elderlyUid == request.auth.uid;
     }
 
     match /care_links/{linkId} {
@@ -32,6 +34,34 @@ service cloud.firestore {
         && (resource.data.elderlyUid == request.auth.uid
             || resource.data.caretakerUid == request.auth.uid)
         && request.resource.data.status == 'REVOKED';
+      allow delete: if isSignedIn()
+        && (resource.data.elderlyUid == request.auth.uid
+            || resource.data.caretakerUid == request.auth.uid);
+    }
+
+    match /safe_zones/{elderlyUid} {
+      function isLinkedCaretaker() {
+        let linkPath = /databases/$(database)/documents/care_links/$(elderlyUid + '_' + request.auth.uid);
+        return exists(linkPath) && get(linkPath).data.status == 'ACTIVE';
+      }
+
+      allow read: if isSignedIn()
+        && (request.auth.uid == elderlyUid || isLinkedCaretaker());
+      allow create, update: if isSignedIn() && isLinkedCaretaker();
+      allow delete: if isSignedIn()
+        && (request.auth.uid == elderlyUid || isLinkedCaretaker());
+    }
+
+    match /elderly_locations/{elderlyUid} {
+      function isLinkedCaretaker() {
+        let linkPath = /databases/$(database)/documents/care_links/$(elderlyUid + '_' + request.auth.uid);
+        return exists(linkPath) && get(linkPath).data.status == 'ACTIVE';
+      }
+
+      allow read: if isSignedIn()
+        && (request.auth.uid == elderlyUid || isLinkedCaretaker());
+      allow create, update, delete: if isSignedIn()
+        && request.auth.uid == elderlyUid;
     }
   }
 }

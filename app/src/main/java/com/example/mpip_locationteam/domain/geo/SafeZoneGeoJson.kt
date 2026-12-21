@@ -53,3 +53,19 @@ fun buildCirclePolygonGeoJson(
         }
     """.trimIndent()
 }
+
+fun buildPointGeoJson(point: LatLngPoint): String = """
+    {
+      "type": "FeatureCollection",
+      "features": [
+        {
+          "type": "Feature",
+          "properties": {},
+          "geometry": {
+            "type": "Point",
+            "coordinates": [${point.longitude}, ${point.latitude}]
+          }
+        }
+      ]
+    }
+""".trimIndent()

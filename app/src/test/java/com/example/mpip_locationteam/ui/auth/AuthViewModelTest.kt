@@ -69,6 +69,9 @@ class AuthViewModelTest {
         override suspend fun signInWithEmail(email: String, password: String) = Result.success(user)
         override suspend fun signUpWithEmail(email: String, password: String) = Result.success(user)
         override suspend fun signInWithGoogleIdToken(idToken: String) = Result.success(user)
+        override fun isEmailPasswordAccount(): Boolean = true
+        override suspend fun changePassword(currentPassword: String, newPassword: String) = Result.success(Unit)
+        override suspend fun deleteAccount() = Result.success(Unit)
         override fun signOut() {}
     }
 
@@ -90,5 +93,13 @@ class AuthViewModelTest {
             relationshipLabel: String?,
             preferredName: String?,
         ) = Result.success(Unit)
+        override suspend fun updateProfile(
+            uid: String,
+            role: UserRole?,
+            displayName: String,
+            phoneNumber: String,
+            preferredName: String?,
+        ) = Result.success(Unit)
+        override suspend fun deleteUserData(uid: String, role: UserRole?) = Result.success(Unit)
     }
 }

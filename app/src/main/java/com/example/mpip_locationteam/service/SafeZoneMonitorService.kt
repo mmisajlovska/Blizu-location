@@ -17,10 +17,16 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.example.mpip_locationteam.data.AppDependencies
 import com.example.mpip_locationteam.data.SafeZoneRepository
 import com.example.mpip_locationteam.domain.geo.LatLngPoint
 import com.example.mpip_locationteam.domain.geo.distanceMetersBetween
 import com.example.mpip_locationteam.notifications.SafeZoneNotifier
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import mk.ukim.finki.blizu.core.designsystem.R
 
 class SafeZoneMonitorService : Service() {
@@ -45,27 +51,43 @@ class SafeZoneMonitorService : Service() {
     }
 
     private lateinit var notifier: SafeZoneNotifier
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var locationManager: LocationManager? = null
     private var wasOutside = false
     private var hasLocationUpdates = false
 
     private val locationListener = LocationListener { location: Location ->
-        val home = SafeZoneRepository.homeLocation.value ?: return@LocationListener
-        val radius = SafeZoneRepository.radiusMeters.value
         val current = LatLngPoint(
             latitude = location.latitude,
             longitude = location.longitude,
         )
 
-        val distance = distanceMetersBetween(current, home)
-        val outsideNow = distance > radius
+        val uid = AppDependencies.authRepository.currentUser()?.uid
+        if (uid != null) {
+            serviceScope.launch {
+                AppDependencies.elderlyLocationRepository.updateLocation(
+                    elderlyUid = uid,
+                    point = current,
+                    isSharing = true,
+                )
+            }
+        }
+
+        val zone = SafeZoneRepository.safeZone.value ?: run {
+            SafeZoneRepository.setOutsideSafeZone(false)
+            wasOutside = false
+            return@LocationListener
+        }
+
+        val distance = distanceMetersBetween(current, zone.center)
+        val outsideNow = distance > zone.radiusMeters
 
         SafeZoneRepository.setOutsideSafeZone(outsideNow)
 
         if (outsideNow && !wasOutside) {
             notifier.showOutsideSafeZoneAlert(
                 distanceMeters = distance.toInt(),
-                radiusMeters = radius.toInt(),
+                radiusMeters = zone.radiusMeters.toInt(),
             )
         }
         wasOutside = outsideNow
@@ -73,12 +95,14 @@ class SafeZoneMonitorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        SafeZoneRepository.initCache(this)
         notifier = SafeZoneNotifier(this)
         createServiceChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            markSharingStopped()
             stopLocationUpdates()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelfResult(startId)
@@ -101,6 +125,7 @@ class SafeZoneMonitorService : Service() {
         } else {
             startForeground(SERVICE_NOTIFICATION_ID, notification)
         }
+        SafeZoneRepository.setSharingLocation(true)
         startLocationUpdates()
         return START_STICKY
     }
@@ -212,8 +237,18 @@ class SafeZoneMonitorService : Service() {
             .build()
     }
 
+    private fun markSharingStopped() {
+        SafeZoneRepository.setSharingLocation(false)
+        val uid = AppDependencies.authRepository.currentUser()?.uid ?: return
+        serviceScope.launch {
+            AppDependencies.elderlyLocationRepository.setSharingOff(uid)
+        }
+    }
+
     override fun onDestroy() {
+        markSharingStopped()
         stopLocationUpdates()
+        serviceScope.cancel()
         super.onDestroy()
     }
 
