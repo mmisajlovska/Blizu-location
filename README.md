@@ -3,7 +3,7 @@
 ## Team
 - Marko Mijoski - 231040
 - Marija Misajlovska - 231113
-- Aleksandar Milkov - 
+- Aleksandar Milkov - 231066
 
 Android app (Kotlin + Jetpack Compose + Material 3) for connecting elderly users with their caretakers and monitoring safe-zone location status.
 
