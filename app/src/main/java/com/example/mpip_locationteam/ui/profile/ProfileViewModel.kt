@@ -12,6 +12,7 @@ import com.example.mpip_locationteam.domain.model.CareLink
 import com.example.mpip_locationteam.domain.model.PairInvite
 import com.example.mpip_locationteam.domain.model.UserProfile
 import com.example.mpip_locationteam.domain.model.UserRole
+import com.example.mpip_locationteam.domain.validation.validateMacedonianPhone
 import com.example.mpip_locationteam.service.SafeZoneMonitorService
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,7 @@ data class ProfileUiState(
     val isEmailPasswordUser: Boolean = false,
     val editDisplayName: String = "",
     val editPhoneNumber: String = "",
+    val editPhoneError: String? = null,
     val editPreferredName: String = "",
     val isLoading: Boolean = true,
     val isActionLoading: Boolean = false,
@@ -165,7 +167,7 @@ class ProfileViewModel(
     }
 
     fun onEditPhoneNumberChange(value: String) {
-        _uiState.update { it.copy(editPhoneNumber = value) }
+        _uiState.update { it.copy(editPhoneNumber = value, editPhoneError = null) }
     }
 
     fun onEditPreferredNameChange(value: String) {
@@ -185,8 +187,10 @@ class ProfileViewModel(
             viewModelScope.launch { _events.send(ProfileEvent.ShowMessage("Full name cannot be empty.")) }
             return
         }
-        if (phone.isNotBlank() && phone.length < 6) {
-            viewModelScope.launch { _events.send(ProfileEvent.ShowMessage("Enter a valid phone number.")) }
+        val phoneErr = validateMacedonianPhone(phone, required = false)
+        if (phoneErr != null) {
+            _uiState.update { it.copy(editPhoneError = phoneErr) }
+            viewModelScope.launch { _events.send(ProfileEvent.ShowMessage(phoneErr)) }
             return
         }
 

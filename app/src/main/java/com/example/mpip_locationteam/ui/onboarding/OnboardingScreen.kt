@@ -106,6 +106,7 @@ fun OnboardingScreen(
                 value = state.phoneNumber,
                 onValueChange = viewModel::onPhoneNumberChange,
                 label = { Text("Phone Number") },
+                placeholder = { Text("070 123 456 or +389 70 123 456") },
                 isError = state.phoneError != null,
                 supportingText = state.phoneError?.let { { Text(it) } },
                 enabled = !state.isLoading,

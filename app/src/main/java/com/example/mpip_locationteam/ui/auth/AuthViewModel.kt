@@ -6,6 +6,7 @@ import com.example.mpip_locationteam.data.AppDependencies
 import com.example.mpip_locationteam.data.auth.AuthRepository
 import com.example.mpip_locationteam.data.auth.AuthUser
 import com.example.mpip_locationteam.data.user.UserRepository
+import com.example.mpip_locationteam.domain.validation.validateEmail
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,7 +71,7 @@ class AuthViewModel(
 
         val email = state.email.trim()
         val password = state.password
-        val emailErr = if (email.isBlank() || !email.contains("@")) "Enter a valid email address." else null
+        val emailErr = validateEmail(email)
         val passErr = if (password.length < 6) "Password must be at least 6 characters." else null
 
         if (emailErr != null || passErr != null) {

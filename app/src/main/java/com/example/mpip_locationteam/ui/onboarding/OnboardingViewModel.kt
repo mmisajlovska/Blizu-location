@@ -6,6 +6,7 @@ import com.example.mpip_locationteam.data.AppDependencies
 import com.example.mpip_locationteam.data.auth.AuthRepository
 import com.example.mpip_locationteam.data.user.UserRepository
 import com.example.mpip_locationteam.domain.model.UserRole
+import com.example.mpip_locationteam.domain.validation.validateMacedonianPhone
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -86,7 +87,7 @@ class OnboardingViewModel(
         if (state.isLoading) return
 
         val nameErr = if (state.displayName.isBlank()) "Display name is required." else null
-        val phoneErr = if (state.phoneNumber.isBlank()) "Phone number is required." else null
+        val phoneErr = validateMacedonianPhone(state.phoneNumber, required = true)
 
         if (nameErr != null || phoneErr != null) {
             _uiState.update { it.copy(nameError = nameErr, phoneError = phoneErr) }
