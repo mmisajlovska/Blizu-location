@@ -68,6 +68,8 @@ dependencies {
     implementation("org.maplibre.compose:maplibre-compose:0.21.0")
     runtimeOnly("org.maplibre.compose:maplibre-compose-runtime-vulkan-android:0.21.0")
     implementation("org.maplibre.compose:location-runtime-gms:0.21.0")
+    implementation(libs.zxing.core)
+    implementation(libs.play.services.code.scanner)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(platform(libs.androidx.compose.bom))

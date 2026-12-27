@@ -1,5 +1,7 @@
 package com.example.mpip_locationteam.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,10 +11,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -27,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +46,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -47,6 +57,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mpip_locationteam.domain.model.UserRole
 import com.example.mpip_locationteam.ui.profile.ProfileEvent
 import com.example.mpip_locationteam.ui.profile.ProfileViewModel
+import com.example.mpip_locationteam.ui.profile.generateInviteQrBitmap
+import com.example.mpip_locationteam.ui.profile.shareInviteCode
+import com.example.mpip_locationteam.ui.profile.startInviteQrScan
 
 @Composable
 fun ProfileScreen(
@@ -62,6 +75,7 @@ fun ProfileScreen(
     var linkIdToRemove by remember { mutableStateOf<String?>(null) }
     var showSignOutDialog by remember { mutableStateOf(false) }
     var showDeleteAccountDialog by remember { mutableStateOf(false) }
+    var showQrDialog by remember { mutableStateOf(false) }
     var deleteConfirmText by remember { mutableStateOf("") }
 
     var currentPassword by remember { mutableStateOf("") }
@@ -229,10 +243,16 @@ fun ProfileScreen(
                             Button(
                                 onClick = viewModel::generateInviteCode,
                                 enabled = !state.isActionLoading,
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text("Generate Invite Code")
                             }
                             state.activeInvite?.let { invite ->
+                                val qrBitmap = remember(invite.code) {
+                                    generateInviteQrBitmap(invite.code, sizePx = 512)
+                                }
+                                val elderlyName = profile.preferredName?.takeIf { it.isNotBlank() }
+                                    ?: profile.displayName
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
@@ -242,8 +262,52 @@ fun ProfileScreen(
                                     )
                                     IconButton(onClick = {
                                         clipboard.setText(AnnotatedString(invite.code))
+                                        viewModel.showMessage("Invite code copied.")
                                     }) {
                                         Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy code")
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Button(
+                                    onClick = {
+                                        shareInviteCode(context, elderlyName, invite.code)
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Share,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Share")
+                                }
+                                qrBitmap?.let { bitmap ->
+                                    Spacer(modifier = Modifier.height(14.dp))
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Surface(
+                                            color = Color.White,
+                                            shape = RoundedCornerShape(12.dp),
+                                            tonalElevation = 2.dp,
+                                            modifier = Modifier.clickable { showQrDialog = true },
+                                        ) {
+                                            Image(
+                                                bitmap = bitmap.asImageBitmap(),
+                                                contentDescription = "Invite QR code for ${invite.code}",
+                                                modifier = Modifier
+                                                    .size(180.dp)
+                                                    .padding(8.dp),
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = "Caretaker can scan this QR code (tap to enlarge)",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
                                 }
                             }
@@ -264,12 +328,37 @@ fun ProfileScreen(
                                 enabled = !state.isActionLoading,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Button(
-                                onClick = viewModel::redeemInviteCode,
-                                enabled = !state.isActionLoading && state.inviteCodeInput.length == 6,
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Text("Link Elderly Account")
+                                Button(
+                                    onClick = viewModel::redeemInviteCode,
+                                    enabled = !state.isActionLoading && state.inviteCodeInput.length == 6,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("Link Account", maxLines = 1)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        startInviteQrScan(
+                                            context = context,
+                                            onCodeScanned = viewModel::onQrCodeScanned,
+                                            onError = viewModel::showMessage,
+                                        )
+                                    },
+                                    enabled = !state.isActionLoading,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.QrCodeScanner,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Scan QR", maxLines = 1)
+                                }
                             }
                         }
                     }
@@ -422,5 +511,56 @@ fun ProfileScreen(
                 }
             },
         )
+    }
+
+    if (showQrDialog) {
+        val invite = state.activeInvite
+        val dialogQrBitmap = remember(invite?.code) {
+            invite?.code?.let { generateInviteQrBitmap(it, sizePx = 768) }
+        }
+        if (invite != null && dialogQrBitmap != null) {
+            AlertDialog(
+                onDismissRequest = { showQrDialog = false },
+                title = { Text("Scan to Connect") },
+                text = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Surface(
+                            color = Color.White,
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Image(
+                                bitmap = dialogQrBitmap.asImageBitmap(),
+                                contentDescription = "Enlarged invite QR code for ${invite.code}",
+                                modifier = Modifier
+                                    .size(240.dp)
+                                    .padding(10.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = invite.code,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Ask your caretaker to open Blizu > Profile > Scan QR.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showQrDialog = false }) {
+                        Text("Close")
+                    }
+                },
+            )
+        } else {
+            showQrDialog = false
+        }
     }
 }

@@ -2,6 +2,7 @@ package com.example.mpip_locationteam.data
 
 import android.content.Context
 import com.example.mpip_locationteam.data.safezone.SafeZoneLocalCache
+import com.example.mpip_locationteam.domain.geo.LocationTrackingMode
 import com.example.mpip_locationteam.domain.model.SafeZone
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +19,9 @@ object SafeZoneRepository {
 
     private val _isSharingLocation = MutableStateFlow(false)
     val isSharingLocation: StateFlow<Boolean> = _isSharingLocation.asStateFlow()
+
+    private val _trackingMode = MutableStateFlow<LocationTrackingMode?>(null)
+    val trackingMode: StateFlow<LocationTrackingMode?> = _trackingMode.asStateFlow()
 
     fun initCache(context: Context) {
         if (cache == null) {
@@ -51,5 +55,12 @@ object SafeZoneRepository {
 
     fun setSharingLocation(sharing: Boolean) {
         _isSharingLocation.value = sharing
+        if (!sharing) {
+            _trackingMode.value = null
+        }
+    }
+
+    fun setTrackingMode(mode: LocationTrackingMode?) {
+        _trackingMode.value = mode
     }
 }

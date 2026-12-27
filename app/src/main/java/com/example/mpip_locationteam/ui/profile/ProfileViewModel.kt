@@ -83,6 +83,20 @@ class ProfileViewModel(
         _uiState.update { it.copy(inviteCodeInput = value.uppercase().take(6)) }
     }
 
+    fun onQrCodeScanned(rawValue: String) {
+        val code = parseInviteCodeFromQr(rawValue)
+        if (code == null) {
+            showMessage("Invalid QR code. Please scan a valid Blizu invite code.")
+            return
+        }
+        _uiState.update { it.copy(inviteCodeInput = code) }
+        redeemInviteCode()
+    }
+
+    fun showMessage(message: String) {
+        viewModelScope.launch { _events.send(ProfileEvent.ShowMessage(message)) }
+    }
+
     fun generateInviteCode() {
         val profile = _uiState.value.profile ?: return
         if (_uiState.value.isActionLoading) return

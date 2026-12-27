@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mpip_locationteam.data.SafeZoneRepository
 import com.example.mpip_locationteam.domain.geo.LatLngPoint
+import com.example.mpip_locationteam.domain.geo.LocationTrackingMode
 import com.example.mpip_locationteam.domain.model.UserRole
 import com.example.mpip_locationteam.ui.location.LocationUiState
 import com.example.mpip_locationteam.ui.location.LocationViewModel
@@ -100,6 +101,8 @@ private fun ElderlyLocationContent(
 ) {
     val safeZone by SafeZoneRepository.safeZone.collectAsState()
     val isSharing by SafeZoneRepository.isSharingLocation.collectAsState()
+    val isOutsideSafeZone by SafeZoneRepository.isOutsideSafeZone.collectAsState()
+    val trackingMode by SafeZoneRepository.trackingMode.collectAsState()
 
     val locationState = rememberLocationState(
         provider = rememberDefaultLocationProvider(),
@@ -111,6 +114,17 @@ private fun ElderlyLocationContent(
         !isSharing -> "Sharing off"
         caretakerNames.isEmpty() -> "Sharing on (no caretaker linked)"
         else -> "Sharing with ${caretakerNames.joinToString(", ")}"
+    }
+    val trackingModeText = if (isSharing) {
+        when {
+            trackingMode == LocationTrackingMode.SAFE_ZONE_IDLE ->
+                "Battery saver • checks every 20 min"
+            safeZone == null -> "Live tracking active (no safe zone set)"
+            isOutsideSafeZone -> "Live tracking active (outside safe zone)"
+            else -> "Getting initial location..."
+        }
+    } else {
+        null
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -165,6 +179,18 @@ private fun ElderlyLocationContent(
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
                     )
+                    trackingModeText?.let { modeText ->
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = modeText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isOutsideSafeZone) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Switch(
